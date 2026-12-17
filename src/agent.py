@@ -14,6 +14,7 @@ SYSTEM_PROMPT = (
 
 TOOLS = [
     {"type": "function", "function": {"name": "receita_total", "description": "Receita total de pedidos concluídos.", "parameters": {"type": "object", "properties": {"categoria": {"type": "string"}}}}},
+    {"type": "function", "function": {"name": "receita_por_categoria", "description": "Ranking de todas as categorias ordenadas por receita total de pedidos concluídos.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "total_pedidos", "description": "Quantidade total de pedidos concluídos.", "parameters": {"type": "object", "properties": {"categoria": {"type": "string"}}}}},
     {"type": "function", "function": {"name": "ticket_medio", "description": "Ticket médio dos pedidos concluídos.", "parameters": {"type": "object", "properties": {"categoria": {"type": "string"}}}}},
     {"type": "function", "function": {"name": "clientes_unicos", "description": "Quantidade de clientes únicos com pedidos concluídos.", "parameters": {"type": "object", "properties": {"categoria": {"type": "string"}}}}},
@@ -25,6 +26,7 @@ TOOLS = [
 
 TOOL_MAP = {
     "receita_total": metrics.receita_total,
+    "receita_por_categoria": metrics.receita_por_categoria,
     "total_pedidos": metrics.total_pedidos,
     "ticket_medio": metrics.ticket_medio,
     "clientes_unicos": metrics.clientes_unicos,
