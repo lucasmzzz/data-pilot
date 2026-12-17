@@ -37,6 +37,7 @@ TOOL_MAP = {
 }
 
 PLACEHOLDER_KEYS = {"", "sua_chave_aqui", "your_api_key_here"}
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 
 
 def _resolve_api_key(api_key: str | None = None) -> str | None:
@@ -53,7 +54,7 @@ def ask_agent(
     history: list[dict] | None = None,
 ) -> str:
     resolved_key = _resolve_api_key(api_key)
-    resolved_model = (model or os.getenv("GROQ_MODEL") or "llama-3.3-70b-versatile").strip()
+    resolved_model = (model or os.getenv("GROQ_MODEL") or DEFAULT_MODEL).strip()
 
     if not resolved_key:
         return "Informe uma chave válida da Groq na barra lateral ou no arquivo `.env` (`GROQ_API_KEY`)."
@@ -71,38 +72,38 @@ def ask_agent(
     messages.append({"role": "user", "content": pergunta})
 
     try:
-        response = client.chat.completions.create(
-            model=resolved_model,
-            messages=messages,
-            tools=TOOLS,
-            tool_choice="auto",
-        )
-        msg = response.choices[0].message
-        if not msg.tool_calls:
-            return msg.content or "Não consegui gerar uma resposta."
+        for _ in range(5):
+            response = client.chat.completions.create(
+                model=resolved_model,
+                messages=messages,
+                tools=TOOLS,
+                tool_choice="auto",
+            )
+            msg = response.choices[0].message
+            if not msg.tool_calls:
+                return msg.content or "Não consegui gerar uma resposta."
 
-        messages.append(msg)
-        for call in msg.tool_calls:
-            fn_name = call.function.name
-            try:
-                fn_args = json.loads(call.function.arguments or "{}")
-            except json.JSONDecodeError:
-                fn_args = {}
+            messages.append(msg)
+            for call in msg.tool_calls:
+                fn_name = call.function.name
+                try:
+                    fn_args = json.loads(call.function.arguments or "{}")
+                except json.JSONDecodeError:
+                    fn_args = {}
 
-            func = TOOL_MAP.get(fn_name)
-            try:
-                result = func(**fn_args) if func else {"erro": f"Ferramenta desconhecida: {fn_name}"}
-            except Exception as exc:
-                result = {"erro": f"Falha ao executar {fn_name}: {exc}"}
+                func = TOOL_MAP.get(fn_name)
+                try:
+                    result = func(**fn_args) if func else {"erro": f"Ferramenta desconhecida: {fn_name}"}
+                except Exception as exc:
+                    result = {"erro": f"Falha ao executar {fn_name}: {exc}"}
 
-            messages.append({
-                "role": "tool",
-                "tool_call_id": call.id,
-                "content": json.dumps(result, ensure_ascii=False),
-            })
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": call.id,
+                    "content": json.dumps(result, ensure_ascii=False),
+                })
 
-        final = client.chat.completions.create(model=resolved_model, messages=messages)
-        return final.choices[0].message.content or "Resposta vazia do modelo."
+        return "Não consegui concluir a análise após consultar as ferramentas."
 
     except AuthenticationError:
         return "Chave da API inválida ou não autorizada. Verifique sua `GROQ_API_KEY`."

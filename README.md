@@ -1,6 +1,6 @@
 # Data Pilot — Análise Inteligente de Vendas com Agentes de IA
 
-Aplicação em Python que combina um painel interativo de vendas (**Streamlit** + **Plotly**) com um agente conversacional via **Groq** (`llama-3.3-70b-versatile`) utilizando **Function Calling**.
+Aplicação em Python que combina um painel interativo de vendas (**Streamlit** + **Plotly**) com um agente conversacional via **Groq** (`openai/gpt-oss-120b`) utilizando **Function Calling**.
 
 ## Funcionalidades
 - **Tratamento de dados (`src/prepare_data.py`):** conversão de datas, padronização de status, remoção de duplicados e cálculo de receita.

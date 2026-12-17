@@ -52,7 +52,7 @@ with st.sidebar.expander("Configuração da IA", expanded=False):
     )
     model_input = st.text_input(
         "Modelo",
-        value=get_default_secret("GROQ_MODEL", "llama-3.3-70b-versatile"),
+        value=get_default_secret("GROQ_MODEL", "openai/gpt-oss-120b"),
     )
 
 if menu == "Painel de Vendas":
