@@ -33,6 +33,21 @@ def receita_total(categoria: str | None = None) -> dict:
     }
 
 
+def receita_por_categoria() -> dict:
+    df = _concluidos(load_data())
+    ranking = (
+        df.groupby("categoria", as_index=False)["receita"]
+        .sum()
+        .sort_values("receita", ascending=False)
+    )
+    return {
+        "receita_por_categoria": [
+            {"categoria": row["categoria"], "receita": round(float(row["receita"]), 2)}
+            for _, row in ranking.iterrows()
+        ]
+    }
+
+
 def total_pedidos(categoria: str | None = None) -> dict:
     df = _filtrar_categoria(_concluidos(load_data()), categoria)
     return {
