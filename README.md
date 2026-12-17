@@ -2,20 +2,18 @@
 
 Aplicação em Python que combina um painel interativo de vendas (**Streamlit** + **Plotly**) com um agente conversacional via **OpenRouter** (`openrouter/free`) utilizando **Function Calling**.
 
-## Funcionalidades e Melhorias
-- **Tratamento de dados (`src/prepare_data.py`):** conversão de datas, padronização de status, remoção de duplicados e cálculo da coluna `receita`.
-- **Métricas (`src/metrics.py`):** receita total, total de pedidos, ticket médio, clientes únicos e taxa de cancelamento.
-- **Melhorias adicionadas:**
-  1. Receita média por cliente (`receita_media_por_cliente`).
-  2. Gráfico de Top 5 cidades por receita (`top_cidades`).
-  3. Ferramenta com parâmetros de período (`metricas_por_periodo`).
+## Funcionalidades
+- **Tratamento de dados (`src/prepare_data.py`):** conversão de datas, padronização de status, remoção de duplicados e cálculo de receita.
+- **Métricas (`src/metrics.py`):** receita total, total de pedidos, ticket médio, clientes únicos, receita média por cliente, taxa de cancelamento, top cidades e métricas por período.
+- **Chat inteligente (`src/agent.py`):** consulta as métricas reais via Function Calling com histórico de conversa e tratamento de erros.
 
-## Como Executar
-```bash
+## Como Executar (Windows PowerShell)
+
+```powershell
 git clone [https://github.com/lucasmzzz/data-pilot.git](https://github.com/lucasmzzz/data-pilot.git)
 cd data-pilot
 python -m venv .venv
-.venv\Scripts\activate
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 copy .env.example .env
 python -m src.prepare_data
