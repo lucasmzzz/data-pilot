@@ -1,7 +1,7 @@
 import json
 import os
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import APIError, AuthenticationError, OpenAI, RateLimitError
 from src import metrics
 
 load_dotenv()
@@ -19,7 +19,7 @@ TOOLS = [
     {"type": "function", "function": {"name": "clientes_unicos", "description": "Quantidade de clientes únicos com pedidos concluídos.", "parameters": {"type": "object", "properties": {"categoria": {"type": "string"}}}}},
     {"type": "function", "function": {"name": "taxa_cancelamento", "description": "Taxa percentual de pedidos cancelados.", "parameters": {"type": "object", "properties": {"categoria": {"type": "string"}}}}},
     {"type": "function", "function": {"name": "receita_media_por_cliente", "description": "Receita média por cliente único nos pedidos concluídos.", "parameters": {"type": "object", "properties": {"categoria": {"type": "string"}}}}},
-    {"type": "function", "function": {"name": "top_cidades", "description": "Ranking das cidades que mais vendem por receita.", "parameters": {"type": "object", "properties": {"limite": {"type": "integer"}}}}},
+    {"type": "function", "function": {"name": "top_cidades", "description": "Ranking das cidades que mais vendem por receita.", "parameters": {"type": "object", "properties": {"limite": {"type": "integer"}, "categoria": {"type": "string"}}}}},
     {"type": "function", "function": {"name": "metricas_por_periodo", "description": "Métricas de vendas em um período (YYYY-MM-DD).", "parameters": {"type": "object", "properties": {"data_inicio": {"type": "string"}, "data_fim": {"type": "string"}}, "required": ["data_inicio", "data_fim"]}}},
 ]
 
@@ -34,28 +34,80 @@ TOOL_MAP = {
     "metricas_por_periodo": metrics.metricas_por_periodo,
 }
 
+PLACEHOLDER_KEYS = {"", "sua_chave_aqui", "your_api_key_here"}
 
-def ask_agent(pergunta: str) -> str:
-    api_key = os.getenv("OPENROUTER_API_KEY")
-    model = os.getenv("OPENROUTER_MODEL", "openrouter/free")
-    if not api_key:
-        return "Configure a variável OPENROUTER_API_KEY no arquivo .env para usar o chat."
 
-    client = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=api_key)
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": pergunta}]
+def _resolve_api_key(api_key: str | None = None) -> str | None:
+    key = (api_key or os.getenv("OPENROUTER_API_KEY") or "").strip()
+    if key.lower() in PLACEHOLDER_KEYS:
+        return None
+    return key
 
-    response = client.chat.completions.create(model=model, messages=messages, tools=TOOLS, tool_choice="auto")
-    msg = response.choices[0].message
-    if not msg.tool_calls:
-        return msg.content or "Não consegui gerar uma resposta."
 
-    messages.append(msg)
-    for call in msg.tool_calls:
-        fn_name = call.function.name
-        fn_args = json.loads(call.function.arguments or "{}")
-        func = TOOL_MAP.get(fn_name)
-        result = func(**fn_args) if func else {"erro": f"Ferramenta desconhecida: {fn_name}"}
-        messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result, ensure_ascii=False)})
+def ask_agent(
+    pergunta: str,
+    api_key: str | None = None,
+    model: str | None = None,
+    history: list[dict] | None = None,
+) -> str:
+    resolved_key = _resolve_api_key(api_key)
+    resolved_model = (model or os.getenv("OPENROUTER_MODEL") or "openrouter/free").strip()
 
-    final = client.chat.completions.create(model=model, messages=messages)
-    return final.choices[0].message.content or "Resposta vazia do modelo."
+    if not resolved_key:
+        return "Informe uma chave válida da OpenRouter na barra lateral ou no arquivo `.env` (`OPENROUTER_API_KEY`)."
+
+    client = OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=resolved_key,
+        default_headers={"X-Title": "Data Pilot"},
+    )
+
+    messages: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}]
+    if history:
+        for item in history[-6:]:
+            if item.get("role") in {"user", "assistant"} and item.get("content"):
+                messages.append({"role": item["role"], "content": item["content"]})
+    messages.append({"role": "user", "content": pergunta})
+
+    try:
+        response = client.chat.completions.create(
+            model=resolved_model,
+            messages=messages,
+            tools=TOOLS,
+            tool_choice="auto",
+        )
+        msg = response.choices[0].message
+        if not msg.tool_calls:
+            return msg.content or "Não consegui gerar uma resposta."
+
+        messages.append(msg)
+        for call in msg.tool_calls:
+            fn_name = call.function.name
+            try:
+                fn_args = json.loads(call.function.arguments or "{}")
+            except json.JSONDecodeError:
+                fn_args = {}
+
+            func = TOOL_MAP.get(fn_name)
+            try:
+                result = func(**fn_args) if func else {"erro": f"Ferramenta desconhecida: {fn_name}"}
+            except Exception as exc:
+                result = {"erro": f"Falha ao executar {fn_name}: {exc}"}
+
+            messages.append({
+                "role": "tool",
+                "tool_call_id": call.id,
+                "content": json.dumps(result, ensure_ascii=False),
+            })
+
+        final = client.chat.completions.create(model=resolved_model, messages=messages)
+        return final.choices[0].message.content or "Resposta vazia do modelo."
+
+    except AuthenticationError:
+        return "Chave da API inválida ou não autorizada. Verifique sua `OPENROUTER_API_KEY`."
+    except RateLimitError:
+        return "Limite de requisições atingido no momento. Aguarde alguns segundos e tente novamente."
+    except APIError as exc:
+        return f"Erro na comunicação com a API: {exc.message}"
+    except Exception as exc:
+        return f"Ocorreu um erro inesperado ao consultar o agente: {exc}"
