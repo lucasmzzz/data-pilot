@@ -7,7 +7,6 @@ CLEAN_PATH = DATA_DIR / "sales_clean.csv"
 
 
 def generate_sample_data() -> None:
-    """Gera um CSV de exemplo caso data/sales.csv ainda não exista."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     rows = [
         ("2026-01-05", "P001", "C001", "Eletrônicos", "São Paulo", 2, 1200.00, "concluido"),
@@ -31,12 +30,12 @@ def generate_sample_data() -> None:
             "cidade", "quantidade", "preco_unitario", "status",
         ],
     )
-    df_sample.to_csv(RAW_PATH, index=False)
+    df_sample.to_csv(RAW_PATH, index=False, encoding="utf-8")
 
 
 def normalize_status(valor: str) -> str:
     s = str(valor).strip().lower()
-    if s in {"concluido", "concluído", "concluida", "finalizado", "pago"}:
+    if s in {"concluido", "concluído", "concluida", "concluída", "finalizado", "pago"}:
         return "concluido"
     if s in {"cancelado", "cancelada"}:
         return "cancelado"
@@ -50,11 +49,15 @@ def prepare_data() -> pd.DataFrame:
     df = pd.read_csv(RAW_PATH)
     df.columns = [c.strip().lower() for c in df.columns]
 
+    for col in ["id_pedido", "id_cliente", "categoria", "cidade"]:
+        if col in df.columns:
+            df[col] = df[col].astype(str).str.strip()
+
     df["data"] = pd.to_datetime(df["data"], errors="coerce")
     df["status"] = df["status"].apply(normalize_status)
     df["quantidade"] = pd.to_numeric(df["quantidade"], errors="coerce").fillna(0)
     df["preco_unitario"] = pd.to_numeric(df["preco_unitario"], errors="coerce").fillna(0.0)
-    df["receita"] = df["quantidade"] * df["preco_unitario"]
+    df["receita"] = (df["quantidade"] * df["preco_unitario"]).round(2)
 
     df = df.dropna(subset=["data"]).drop_duplicates(subset=["id_pedido"])
 
