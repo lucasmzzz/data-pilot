@@ -40,7 +40,7 @@ PLACEHOLDER_KEYS = {"", "sua_chave_aqui", "your_api_key_here"}
 
 
 def _resolve_api_key(api_key: str | None = None) -> str | None:
-    key = (api_key or os.getenv("OPENROUTER_API_KEY") or "").strip()
+    key = (api_key or os.getenv("GROQ_API_KEY") or "").strip()
     if key.lower() in PLACEHOLDER_KEYS:
         return None
     return key
@@ -53,15 +53,14 @@ def ask_agent(
     history: list[dict] | None = None,
 ) -> str:
     resolved_key = _resolve_api_key(api_key)
-    resolved_model = (model or os.getenv("OPENROUTER_MODEL") or "openrouter/free").strip()
+    resolved_model = (model or os.getenv("GROQ_MODEL") or "llama-3.3-70b-versatile").strip()
 
     if not resolved_key:
-        return "Informe uma chave válida da OpenRouter na barra lateral ou no arquivo `.env` (`OPENROUTER_API_KEY`)."
+        return "Informe uma chave válida da Groq na barra lateral ou no arquivo `.env` (`GROQ_API_KEY`)."
 
     client = OpenAI(
-        base_url="https://openrouter.ai/api/v1",
+        base_url="https://api.groq.com/openai/v1",
         api_key=resolved_key,
-        default_headers={"X-Title": "Data Pilot"},
     )
 
     messages: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}]
@@ -106,7 +105,7 @@ def ask_agent(
         return final.choices[0].message.content or "Resposta vazia do modelo."
 
     except AuthenticationError:
-        return "Chave da API inválida ou não autorizada. Verifique sua `OPENROUTER_API_KEY`."
+        return "Chave da API inválida ou não autorizada. Verifique sua `GROQ_API_KEY`."
     except RateLimitError:
         return "Limite de requisições atingido no momento. Aguarde alguns segundos e tente novamente."
     except APIError as exc:

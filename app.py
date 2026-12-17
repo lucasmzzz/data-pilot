@@ -41,18 +41,18 @@ st.sidebar.title("Data Pilot")
 menu = st.sidebar.radio("Navegação", ["Painel de Vendas", "Conversar com os Dados"])
 
 with st.sidebar.expander("Configuração da IA", expanded=False):
-    default_key = get_default_secret("OPENROUTER_API_KEY", "")
+    default_key = get_default_secret("GROQ_API_KEY", "")
     if default_key.strip().lower() in {"sua_chave_aqui", "your_api_key_here"}:
         default_key = ""
     api_key_input = st.text_input(
-        "OpenRouter API Key",
+        "Groq API Key",
         value=default_key,
         type="password",
-        placeholder="sk-or-v1-...",
+        placeholder="gsk_...",
     )
     model_input = st.text_input(
         "Modelo",
-        value=get_default_secret("OPENROUTER_MODEL", "openrouter/free"),
+        value=get_default_secret("GROQ_MODEL", "llama-3.3-70b-versatile"),
     )
 
 if menu == "Painel de Vendas":
@@ -114,7 +114,7 @@ else:
             st.rerun()
 
     if not api_key_input.strip():
-        st.warning("Configure sua **OpenRouter API Key** em *Configuração da IA* na barra lateral para usar o chat.")
+        st.warning("Configure sua **Groq API Key** em *Configuração da IA* na barra lateral para usar o chat.")
 
     if "messages" not in st.session_state:
         st.session_state.messages = []
